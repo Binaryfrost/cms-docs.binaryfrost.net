@@ -185,3 +185,15 @@ Redis configuration
 ## trustProxy
 
 [Express "trust proxy"](https://expressjs.com/en/guide/behind-proxies.html), optional.
+
+## instanceRootUrl
+
+**Type**: `string`
+
+Public URL of this instance
+
+## smtp
+
+**Type**: `{ from: string, server: nodemailer.SMTPConnection.Options }`
+
+SMTP config, optional
