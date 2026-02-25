@@ -3,7 +3,7 @@ title: CLI Commands
 ---
 
 ```sh
-npx snowcms {command}
+npm exec snowcms {command}
 ```
 
 If no accounts exist in the database, an account with the `ADMIN` role will be created. The login details for this account will be logged to the console.
