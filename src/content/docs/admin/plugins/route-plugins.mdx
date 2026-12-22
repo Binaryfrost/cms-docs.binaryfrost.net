@@ -11,35 +11,63 @@ export default defineRoutePluginConfig({
     examplePlugin
   ]
 });`;
-export const pluginCode = `import { defineRoutePlugin } from '@binaryfrost/snowcms/server';
+export const pluginCode = `import type { Request, Response } from 'express';
+import { Controller, defineRoutePlugin, getContainer, route } from '@binaryfrost/snowcms/server';
+import { UserService } from '@binaryfrost/snowcms/server/services';
+
+class ExampleController extends Controller {
+  private userService: UserService;
+
+  constructor(userService: UserService) {
+    super();
+    this.userService = userService;
+  }
+
+  async users(req: Request, res: Response) {
+    const dto = await this.userService.getAllUsers(this.getPaginationOpts(req));
+    res.json(dto.toJSON());
+  }
+
+  customRoute(req: Request, res: Response) {
+    res.json({
+      message: 'Only users with the USER role and higher can access this route'
+    });
+  }
+
+  publicRoute(req: Request, res: Response) {
+    res.json({
+      message: 'Anyone can access this route'
+    });
+  }
+}
 
 export default defineRoutePlugin({
-  name: 'test-plugin',
+  name: 'example-plugin',
   plugin: ({ logger }) => (router) => {
     logger.log('Registering routes');
 
-    router.get('/custom-route', (req, res) => {
-      handleAccessControl(res, req.user, 'USER');
+    const { services } = getContainer();
+    const controller = new ExampleController(services.user);
 
-      res.json({
-        message: 'Only users with the USER role and higher can access this route'
-      });
-    });
+    router.registerRoute(route('GET', '/users', controller, 'users', {
+      authorize: {
+        role: 'ADMIN'
+      }
+    }));
 
-    // Every async route handler that can throw an error must be wrapped in asyncRouteFix(). Failure to do so will result in the whole server crashing if the route errors.
-    router.get('/users', asyncRouteFix(async (req, res) => {
-      const users = await db()<User>('users')
-        .select('id');
+    router.registerRoute(route('GET', '/custom-route', controller, 'customRoute', {
+      authorize: {
+        role: 'USER'
+      }
+    }));
 
-      res.json({
-        message: 'You can also access the database in routes',
-        users
-      });
+    router.registerRoute(route('GET', '/public', controller, 'publicRoute', {
+      authenticate: false
     }));
   }
 });`
 
-Route plugins allow you to add custom routes to SnowCMS, registered at `/c/{route}`.
+Route plugins allow you to add custom routes to SnowCMS, mounted at `/c/{route}`.
 
 Your route plugins should be in `src/routes`.
 
@@ -51,9 +79,35 @@ Your route plugins should be in `src/routes`.
 </FileTree>
 
 :::tip
-Route plugins run entirely server-side, so you are free to access the config file or database as needed.
+Route plugins run entirely server-side. Use `getContainer()` to access services, or import classes from the server subpaths such as `@binaryfrost/snowcms/server/services`.
 :::
 
 <Code code={pluginCode} lang="ts" title="example-plugin.ts" />
 
-<Code code={configCode} lang="ts" title="hooks.config.ts" />
+<Code code={configCode} lang="ts" title="routes.config.ts" />
+
+## Route Options
+
+Plugin routes do **not** inherit global authentication or CSRF middleware. Configure each route through `route()` options:
+
+- `authenticate` — defaults to `true`. Set to `false` for public routes.
+- `csrf` — defaults to `true`. CSRF validation applies to session-cookie requests with `POST`, `PUT`, `PATCH`, and `DELETE`; API-key requests are exempt.
+- `authorize` — optional `{ role, websiteId }` access control. `websiteId` can be a static string or a resolver function taking the request.
+- Controller methods may be `async`; thrown errors and rejected promises are passed to the Express error handler.
+
+Example with a route parameter:
+
+```ts
+router.registerRoute(route(
+  'GET',
+  '/websites/:websiteId/summary',
+  controller,
+  'websiteSummary',
+  {
+    authorize: {
+      role: 'VIEWER',
+      websiteId: (req) => req.params.websiteId
+    }
+  }
+));
+```

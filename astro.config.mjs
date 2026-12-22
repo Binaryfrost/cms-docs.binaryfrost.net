@@ -62,6 +62,7 @@ export default defineConfig({
             'admin/configuration',
             'admin/cli-commands',
             'admin/package-exports',
+            'admin/server-architecture',
             {
               label: 'Plugins',
               autogenerate: { directory: 'admin/plugins' }

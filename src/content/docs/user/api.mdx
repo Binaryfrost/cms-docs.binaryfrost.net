@@ -5,56 +5,32 @@ next: false
 import ApiRoute from '../../../components/ApiRoute.astro';
 export const responses = {
   message: '{ message: string }',
-  messageWithId: '{ id: string, message: string }',
-  messageWithIdAndKey: '{ id: string, key: string, message: string }'
+  messageWithId: '{ message: string, id: string }',
+  messageWithIdAndKey: '{ message: string, id: string, key: string }'
 }
 
 Developers can use the SnowCMS API to integrate the CMS into their website.
 
 :::caution
-The API is intended to be accessed server-side. Do not attempt to access it client-side as doing so will allow anyone to use your API key to request all data for your website from the CMS.
+The API is intended to be accessed server-side with an API key. Do not expose your API key in client-side code.
 :::
 
 :::tip
-If all you need to do is get Collection Entries, you can use the Node.js client which can be used with or without TypeScript.
+If all you need is to get Collection Entries, use the Node.js client:
 
 ```ts
-// example.ts
-import { SnowCMSClient } from '@binaryfrost/snowcms-client';
-
-// These are example values, replace them with your own
-const cmsUrl = 'https://cms.example.com';
-const websiteId = '019423b3-4185-7aac-b956-85fa3d0d7486';
-const blogCollectionId = '019423b3-6ef2-7aac-b956-8bea5c18db17';
-const apikey = 'a:0194134c-9634-70b3-84c5-a6349eb92273.cCtoXUrQ6TjL3OlHMcpa-oxmiDkJHUQBaF6XKyVxi3c';
+import SnowCMSClient from '@binaryfrost/snowcms-client';
 
 const client = new SnowCMSClient(cmsUrl, websiteId, apiKey);
 
-interface BlogPost {
-  title: string
-  slug: string
-  draft: boolean
-  content: string
-}
-
 // Returns 10 at a time by default
-const paginatedQuery = client.getCollectionEntries<BlogPost>(blogCollectionId);
+const query = client.getCollectionEntries(blogCollectionId);
+const entries = await query.getPage(1);
 
-// This example fetches all the pages; if you're using SSR, you shouldn't do this
-const pages = await paginatedQuery.getPages();
-const entriesPages = [];
-for (let page = 1; page <= pages; page++) {
-  entriesPages.push(paginatedQuery.goToPage(page));
-}
-
-const entries = await Promise.all(entriesPages);
-
-const entriesWithData = (await Promise.all(
-  entries
-    .map((e) => client.getCollectionEntriesData(e))
-    .filter(post => !post.data.draft);
-)).flat();
-// ...
+// Fetch entries with rendered data for selected ids
+const rendered = await client.getCollectionEntriesData(
+  entries.entries.filter((entry) => !entry.title?.includes('Draft'))
+);
 ```
 :::
 
@@ -64,71 +40,88 @@ The base URL for the API is `https://{snowcms_instance}/api/`.
 
 ## Authorization
 
-Send the API key in the `Authorization` header in the following format: `Bearer {key}`.
+Send the API key in the `Authorization` header:
 
-:::note
-The API will take the lowest role between your API key and user account. A similar rule applies for websites. This is to ensure that if your role is lowered, or websites are removed, that your API keys reflect this change.
-:::
-
-```js
-// example.js
-
-const resp = await fetch('https://cms.example.com/api/users/me', {
-	headers: {
-		// This is an example API key, replace it with your own
-		Authorization: 'Bearer a:0194134c-9634-70b3-84c5-a6349eb92273.cCtoXUrQ6TjL3OlHMcpa-oxmiDkJHUQBaF6XKyVxi3c'
-	}
-});
-
-if (resp.status !== 200) {
-	// Handle error
-} else {
-	// Use data
-}
+```http
+Authorization: Bearer a:{apiKeyId}.{secret}
 ```
 
-## Data Format
+API keys are only accepted through the `Authorization` header; they are not read from cookies. A session cookie is used by the CMS dashboard, and session-cookie mutations require a CSRF token in the `x-csrf-token` header matching the `snowcms_csrf` cookie. API-key requests do not require CSRF.
 
-All requests and responses use JSON.
+The effective role and website access is the lower of the API key and its owning user. This ensures changes to the user account are reflected in API keys.
 
-If an error occurs, there may be a `error` property containing additional information.
+## Data format
+
+All request and response payloads are JSON DTOs. DTO classes and types are exported from `@binaryfrost/snowcms-client` and can be imported from `@binaryfrost/snowcms-client/dto/*`.
+
+- `Content-Type: application/json` is required for JSON request bodies.
+- Error responses use `{ "error": string }` with the matching HTTP status code.
+- Create responses return `{ message, id }`; update/delete responses return `{ message }`.
+- API key creation and reset return `{ message, id, key }`; the full key is `a:{id}.{key}`.
+
+### DTO types
+
+- `WebsiteDTO`: `{ id, name, hook }`
+- `CollectionDTO`: `{ id, websiteId, name, callHook, title, slug, backdatingEnabled }`
+- `CollectionInputDTO`: `{ id, collectionId, input, name, fieldName, description, required, inputConfig }`
+- `CollectionEntryWithMetadataDTO`: `{ id, collectionId, createdAt, updatedAt, title, slug }`
+- `CollectionEntryWithDataDTO`: `{ id, collectionId, createdAt, updatedAt, data: CollectionEntryInputDTO[] }`
+- `CollectionEntryWithRenderedDataDTO`: `{ id, collectionId, createdAt, updatedAt, data: Record<string, any> }`
+- `CollectionEntryInputDTO`: `{ entryId, inputId, data }`
+- `CollectionEntryDraftSummaryDTO`: `{ id, entryId, collectionId, createdAt, updatedAt, title }`
+- `CollectionEntryDraftWithDataDTO`: `{ id, entryId, collectionId, createdAt, updatedAt, data: CollectionEntryInputDTO[] }`
+- `MediaDTO`: `{ id, websiteId, origFileName, fileName, fileSize, fileType, thumbName, timestamp }`
+- `MediaWithUrlsDTO`: `MediaDTO & { url, thumbUrl }`
+- `UserDTO`: `{ id, email, role, active, websites }`
+- `ApiKeyDTO`: `{ id, userId, name, role, active, websites }`
 
 ## Pagination
 
-Some API routes are paginated, as indicated by the `PaginatedResponse` type. For these routes, the following query parameters can be passed to control pagination:
+Paginated responses use the `_metadata` object and a list key named after the resource:
 
-- `page`: The page you want to request; optional and defaults to 1
-- `limit`: The number of entries per page, can be between 1 and 100; optional and defaults to 10
+```json
+{
+  "_metadata": { "page": 1, "pages": 3 },
+  "websites": []
+}
+```
+
+Query parameters:
+
+- `page` — page to request, defaults to `1`
+- `limit` — items per page, `1`–`100`, defaults to `10`
+- `sort` — `asc` or `desc`, defaults to `asc`
+- `sortBy` — column to sort by, defaults to `id`
+
+Paginated list keys are `websites`, `users`, `apiKeys`, `collections`, `entries`, `drafts`, and `media`.
 
 ## Routes
 
-Any API routes not documented here should be considered internal, and not used.
-
-All types referenced below can be found on [GitHub](https://github.com/Binaryfrost/SnowCMS/tree/main/src/common/types).
+Any routes not documented here should be considered internal.
 
 ### Websites
 
 #### GET /websites
 
-<ApiRoute role="VIEWER" response="PaginatedResponse<Website>" />
+<ApiRoute role="VIEWER" response="{ _metadata, websites: WebsiteDTO[] }" />
 
-Returns all websites the user has access to.
+Returns websites the authenticated user can access.
 
 #### POST /websites
 
-<ApiRoute role="ADMIN" request="Omit<Website, 'id'>>" response={responses.messageWithId} />
+<ApiRoute role="ADMIN" request="{ name: string, hook?: string | null }" response={responses.messageWithId} />
 
-Creates a new website.
+Creates a website.
 
 #### GET /websites/:id
 
-<ApiRoute role="VIEWER" response="Website" />
+<ApiRoute role="VIEWER" response="WebsiteDTO" />
 
-Returns the requested website, if it exists.
+Returns a website.
 
 #### PUT /websites/:id
 
-<ApiRoute role="SUPERUSER" request="Omit<Website, 'id'>>" response={responses.message} />
+<ApiRoute role="SUPERUSER" request="{ name: string, hook?: string | null }" response={responses.message} />
 
 Updates a website.
 
@@ -136,311 +129,212 @@ Updates a website.
 
 <ApiRoute role="ADMIN" response={responses.message} />
 
-Deletes a website along with all related Media, Collections, and Collection Entries.
+Deletes a website with its Collections, Collection Entries, drafts, Media, user access rows, and API-key website access rows.
 
 ### Accounts
 
 #### GET /accounts
 
-<ApiRoute role="ADMIN" response="PaginatedResponse<UserWithWebsites>" />
-
-Returns all users, along with the ID of websites that they have access to.
+<ApiRoute role="ADMIN" response="{ _metadata, users: UserDTO[] }" />
 
 #### POST /accounts
 
-<ApiRoute role="ADMIN" request="Omit<(DatabaseUser & UserWithWebsites), 'id'>" response={responses.messageWithId} />
+<ApiRoute role="ADMIN" request="{ email, role, password, active, websites }" response={responses.messageWithId} />
 
-Creates a new account.
+Creates a user account. `websites` is an array of website IDs.
 
 #### GET /accounts/me
 
-<ApiRoute role="VIEWER" response="UserWithWebsites" />
+<ApiRoute role="VIEWER" response="UserDTO" />
 
-Returns information about the logged in user. For API keys, the email returned is `apikey@snowcms` and `active` is based on both the user and API key `active` state.
+For API-key auth, `email` is `apikey@snowcms` and `id` is the API key ID.
 
 #### GET /accounts/:userId
 
-<ApiRoute role="VIEWER*" response="UserWithWebsites" />
+<ApiRoute role="VIEWER*" response="UserDTO" />
 
-Returns information about an account.
-
-\* Any authenticated user can view their own account information. Users with the `ADMIN` role can request any account.
+\* Users can view their own account; admins can view any account.
 
 #### PUT /accounts/:userId
 
-<ApiRoute role="USER*" request="Omit<(DatabaseUser & UserWithWebsites), 'id'>**" response={responses.message} />
+<ApiRoute role="USER*" request="{ email, role, password?: string | null, active, websites }" response={responses.message} />
 
-Updates a user account.
+\* Non-admin users can update their own email/password but cannot change role, website access, or active state. Admins can update any account. Changing a password invalidates the user's other sessions.
 
-\* Users with the `USER` role can change the email and password for their own account. Users with the `ADMIN` role can change other properties for any user.
-
-\*\* The `password` field is optional, all other fields are required.
-
-#### DELETE /:userId
+#### DELETE /accounts/:userId
 
 <ApiRoute role="ADMIN" response={responses.message} />
 
-Deletes an account and all associated API keys.
+Deletes the account and all its API keys.
 
-#### GET /:userId/keys
+### API Keys
 
-<ApiRoute role="VIEWER*" response="PaginatedResponse<ApiKeyWithWebsites>" />
+#### GET /accounts/:userId/keys
 
-Returns all API keys for user.
+<ApiRoute role="VIEWER*" response="{ _metadata, apiKeys: ApiKeyDTO[] }" />
 
-\* Any authenticated user can view their own API keys. Users with the `ADMIN` role can request any account's API keys.
+#### POST /accounts/:userId/keys
 
-#### POST /:userId/keys
+<ApiRoute role="USER*" request="{ name, role, active, websites }" response={responses.messageWithIdAndKey} />
 
-<ApiRoute role="USER*" request="Omit<ApiKeyWithWebsites, 'id'>"  response={responses.messageWithIdAndKey} />
+Creates an API key. The returned `id` and `key` form the full key `a:{id}.{key}`.
 
-Creates an API key.
+#### GET /accounts/:userId/keys/:keyId
 
-\* User with the `USER` role or above can create their own API keys. Users with the `ADMIN` role can manage any account's API keys.
+<ApiRoute role="VIEWER*" response="ApiKeyDTO" />
 
-#### GET /:userId/keys/:keyId
+#### PUT /accounts/:userId/keys/:keyId
 
-<ApiRoute role="VIEWER*" response="ApiKeyWithWebsites" />
+<ApiRoute role="USER*" request="{ name, role, active, websites }" response={responses.message} />
 
-Returns an API key.
-
-\* Any authenticated user can view their own API keys. Users with the `ADMIN` role can request any account's API keys.
-
-#### PUT /:userId/keys/:keyId
-
-<ApiRoute role="USER*" request="ApiKeyWithWebsites" response={responses.message} />
-
-Updates an API key.
-
-\* User with the `USER` role or above can manage their own API keys. Users with the `ADMIN` role can manage any account's API keys.
-
-#### POST /:userId/keys/:keyId/reset
+#### POST /accounts/:userId/keys/:keyId/reset
 
 <ApiRoute role="USER*" response={responses.messageWithIdAndKey} />
 
-Resets an API key.
-
-\* User with the `USER` role or above can reset their own API keys. Users with the `ADMIN` role can manage any account's API keys.
-
-#### DELETE /:userId/keys/:keyId
+#### DELETE /accounts/:userId/keys/:keyId
 
 <ApiRoute role="USER*" response={responses.message} />
 
-Deletes an API key.
-
-\* User with the `USER` role or above can delete their own API keys. Users with the `ADMIN` role can manage any account's API keys.
+\* Users can manage their own keys; admins can manage any account's keys. API key role and website access cannot exceed the owning user's.
 
 ### Collections
 
 #### GET /websites/:websiteId/collections
 
-<ApiRoute role="VIEWER" response="PaginatedResponse<Collection>" />
-
-Returns all Collections for a website.
+<ApiRoute role="VIEWER" response="{ _metadata, collections: CollectionDTO[] }" />
 
 #### POST /websites/:websiteId/collections
 
-<ApiRoute role="SUPERUSER" request="Omit<Collection, 'id' | 'websiteId'>" response={responses.messageWithId} />
-
-Creates a Collection.
+<ApiRoute role="SUPERUSER" request="{ name: string, callHook: boolean }" response={responses.messageWithId} />
 
 #### GET /websites/:websiteId/collections/:id
 
-<ApiRoute role="VIEWER" response="Collection" />
-
-Returns a Collection.
+<ApiRoute role="VIEWER" response="CollectionDTO" />
 
 #### PUT /websites/:websiteId/collections/:id
 
-<ApiRoute role="SUPERUSER" request="Omit<Collection, 'id' | 'websiteId'>" response={responses.message} />
+<ApiRoute role="SUPERUSER" request="{ name, callHook, title, slug, backdatingEnabled }" response={responses.message} />
 
-Updates a Collection.
+`title` is the Collection Input ID used for entry titles; `slug` is the optional Collection Input ID used for slugs.
 
 #### DELETE /websites/:websiteId/collections/:id
 
 <ApiRoute role="SUPERUSER" response={responses.message} />
 
-Deletes a Collection and all Collection Entries it contains.
+Deletes a Collection and its inputs, entries, and entry drafts.
 
 ### Collection Inputs
 
 #### GET /websites/:websiteId/collections/:collectionId/inputs
 
-<ApiRoute role="VIEWER" response="DatabaseCollectionInput[]" />
-
-Returns all Collection Inputs.
+<ApiRoute role="VIEWER" response="{ inputs: CollectionInputDTO[] }" />
 
 #### POST /websites/:websiteId/collections/:collectionId/inputs
 
-<ApiRoute role="SUPERUSER" request="Omit<CollectionInput, 'id'>" response={responses.messageWithId} />
+<ApiRoute role="SUPERUSER" request="{ name, description, fieldName, input, inputConfig, required }" response={responses.messageWithId} />
 
-Creates a Collection Input, ordering it after other Collection Inputs.
+Creates a Collection Input. `input` is the registered Input ID and `inputConfig` is an object of Input settings.
 
 #### PUT /websites/:websiteId/collections/:collectionId/inputs/:id
 
-<ApiRoute role="SUPERUSER" request="Omit<DatabaseCollectionInput, 'id'>" response={responses.message} />
-
-Updates a Collection Input.
+<ApiRoute role="SUPERUSER" request="{ name, description, fieldName, input, inputConfig, required }" response={responses.message} />
 
 #### PATCH /websites/:websiteId/collections/:collectionId/inputs/:id/order
 
 <ApiRoute role="SUPERUSER" request="{ order: number }" response={responses.message} />
 
-Changes a Collection Input's order.
-
-:::caution
-You should ensure that this change does not result in non-consecutive ordering. For example, don't set the order to 10 if there are less than 10 inputs. Doing so may break future ordering operations.
-:::
+Changes a Collection Input's position.
 
 #### DELETE /websites/:websiteId/collections/:collectionId/inputs/:id
 
 <ApiRoute role="SUPERUSER" response={responses.message} />
 
-Deletes a Collection Input.
-
 ### Collection Entries
 
 #### GET /websites/:websiteId/collections/:collectionId/entries
 
-<ApiRoute role="VIEWER" response="PaginatedResponse<CollectionEntryWithMetadata>" />
-
-Returns all Collection Entries, along with their titles.
+<ApiRoute role="VIEWER" response="{ _metadata, entries: CollectionEntryWithMetadataDTO[] }" />
 
 #### GET /websites/:websiteId/collections/:collectionId/entries/:id
 
-<ApiRoute role="VIEWER" response="CollectionEntryWithData | CollectionEntryWithRenderedData" />
+<ApiRoute role="VIEWER" response="CollectionEntryWithDataDTO | CollectionEntryWithRenderedDataDTO" />
 
-Returns the Collection Entry.
-
-This route has two possible response types:
-
-##### Serialized Data
-
-Returns the Collection Entry as type `CollectionEntryWithData`.
-
-This type returns the serialized data for Collection Entry Inputs,
-as stored in the database and makes no attempt to render this data.
-
-This is the default.
-
-##### Rendered Data
-
-Returns the Collection Entry as type `CollectionEntryWithRenderedData`.
-
-This type returns the rendered data for Collection Entry Inputs, rendered to either an HTML string, a non-HTML string, or JSON. The return type depends on the Input.
-
-To get the rendered data, add the `?render=true` query parameter to the URL.
+Returns serialized input values by default. Add `?render=true` to receive rendered values keyed by field name.
 
 #### GET /websites/:websiteId/collections/:collectionId/entries/slug/*
 
-Retrieves a Collection Entry by its slug instead of its ID.
-
-See [GET /websites/:websiteId/collections/:collectionId/entries/:id](#get-websiteswebsiteidcollectionscollectionidentriesid).
+Uses the collection's configured slug Input to find an entry, then returns it in the same format as the `:id` route.
 
 #### POST /websites/:websiteId/collections/:collectionId/entries
 
-<ApiRoute role="USER" request="Record<string, string>" response={responses.messageWithId} />
+<ApiRoute role="USER" request="{ data: Record<string, string> }" response={responses.messageWithId} />
 
-Creates a Collection Entry.
-
-The body should be an object where the key is the Field Name of the Collection Input, and the value is the serialized Input value.
+`data` maps Input `fieldName` values to serialized Input values. Optional `?createdAt=<unix seconds>` is supported when backdating is enabled on the collection.
 
 #### PATCH /websites/:websiteId/collections/:collectionId/entries/:id
 
-<ApiRoute role="USER" request="Record<string, string>" response={responses.message} />
-
-Updates a Collection Entry.
-
-The body should be an object where the key is the Field Name of the Collection Input, and the value is the serialized Input value.
-
-:::note
-The method for this API route does not accurately describe it's function. All required Collection Inputs must be present even if their values are unchanged. The method may be changed to `PUT` in the future.
-:::
+<ApiRoute role="USER" request="{ data: Record<string, string> }" response={responses.message} />
 
 #### DELETE /websites/:websiteId/collections/:collectionId/entries/:id
 
 <ApiRoute role="USER" response={responses.message} />
 
-Deletes a Collection Input.
+Deletes the Entry and its drafts.
 
 ### Drafts
 
 #### GET /websites/:websiteId/collections/:collectionId/drafts
 
-<ApiRoute role="VIEWER" response="PaginatedResponse<CollectionEntryDraftSummary>" />
+<ApiRoute role="VIEWER" response="{ _metadata, drafts: CollectionEntryDraftSummaryDTO[] }" />
 
-Returns all drafts, along with their titles.
+Supports optional `search` and `entry` filters.
 
 #### GET /websites/:websiteId/collections/:collectionId/drafts/:id
 
-<ApiRoute role="VIEWER" response="CollectionEntryDraftWithData" />
-
-Returns the draft.
+<ApiRoute role="VIEWER" response="CollectionEntryDraftWithDataDTO" />
 
 #### POST /websites/:websiteId/collections/:collectionId/drafts
 
-<ApiRoute role="USER" request="Record<string, string>" response={responses.messageWithId} />
+<ApiRoute role="USER" request="{ data: Record<string, string> }" response={responses.messageWithId} />
 
-Creates a draft.
-
-The body should be an object where the key is the Field Name of the Collection Input, and the value is the serialized Input value.
-
-All fields, even required ones, are optional in this route. The only validation performed is ensuring that all field names passed in the object exist.
+Creates a draft. Pass `?entry=<entryId>` to attach the draft to an existing entry. Only field names that exist on the collection are accepted.
 
 #### PUT /websites/:websiteId/collections/:collectionId/drafts/:id
 
-<ApiRoute role="USER" request="Record<string, string>" response={responses.message} />
-
-Updates a draft.
-
-The body should be an object where the key is the Field Name of the Collection Input, and the value is the serialized Input value.
-
-All fields, even required ones, are optional in this route. The only validation performed is ensuring that all field names passed in the object exist.
+<ApiRoute role="USER" request="{ data: Record<string, string> }" response={responses.message} />
 
 #### DELETE /websites/:websiteId/collections/:collectionId/drafts/:id
 
 <ApiRoute role="USER" response={responses.message} />
 
-Deletes a draft.
-
 ### Media
 
 #### GET /websites/:websiteId/media
 
-<ApiRoute role="VIEWER" response="PaginatedResponse<MediaWithUrls>" />
-
-Returns all Media for a website, including the URL and thumbnail URL.
+<ApiRoute role="VIEWER" response="{ _metadata, media: MediaWithUrlsDTO[] }" />
 
 #### GET /websites/:websiteId/media/config
 
-<ApiRoute role="VIEWER" response="MediaConfig" />
-
-Returns the Media config.
+<ApiRoute role="VIEWER" response="{ maxSize, maxStorage, usedStorage }" />
 
 #### GET /websites/:websiteId/media/:id
 
-<ApiRoute role="VIEWER" response="MediaWithUrls" />
-
-Returns a Media file, including the URL and thumbnail URL.
+<ApiRoute role="VIEWER" response="MediaWithUrlsDTO" />
 
 #### POST /websites/:websiteId/media/upload
 
-<ApiRoute role="USER" request="FileMetadata" response="FileUploadResponse" />
+<ApiRoute role="USER" request="{ name, size, type, thumbnail?: { size, type } }" response="{ id, image: { name, origFileName, url }, thumbnail: { name, url } | null, hmac }" />
 
-Request a pre-signed S3 upload URL.
-
-:::caution
-After uploading the file to S3, you must send a request to `/websites/:websiteId/media/upload/confirm` to add the file to the database. Failure to do so may result in the file being deleted from S3.
-:::
+Requests pre-signed S3 upload URL(s). After uploading the file(s), confirm the upload.
 
 #### POST /websites/:websiteId/media/upload/confirm
 
-<ApiRoute role="USER" request="FileUploadConfirmation" response={responses.messageWithId} />
+<ApiRoute role="USER" request="{ id, hmac, data: { image: { name, s3Name, size, type }, thumbnail?: { s3Name } } }" response={responses.messageWithId} />
 
-See `POST /websites/:websiteId/media/upload` above.
+Confirms and records uploaded media. Confirming an already-recorded upload is idempotent.
 
 #### DELETE /websites/:websiteId/media/:id
 
 <ApiRoute role="USER" response={responses.message} />
 
-Deletes a Media file.
+Deletes the media database record before removing S3 objects. S3 cleanup failures are logged.

@@ -2,7 +2,7 @@
 title: Package Exports
 ---
 
-The NPM module has some exports to enable customizing the CMS.
+The NPM modules expose the APIs used to extend and integrate with SnowCMS.
 
 ## @binaryfrost/snowcms
 
@@ -27,8 +27,14 @@ The plugin type.
 ### serverInputFetch
 
 As Inputs are shared between the server and client, attempting to access the database
-directly breaks the build. To get around that, use this function to send an HTTP request to server
-from itself with the user's auth token to get information from the server.
+directly breaks the build. To get around that, use this function to send an HTTP request to the server
+from itself with the user's auth context.
+
+Pass the Input request context as the first argument, followed by the API path:
+
+```ts
+const resp = await serverInputFetch(req, `/api/websites/${req.params.websiteId}/media`);
+```
 
 Can only be used on server-side functions on Inputs.
 
@@ -56,58 +62,150 @@ Returns the merged settings and a change function.
 
 ## @binaryfrost/snowcms/server
 
-This module exports server-side code.
+This module exports the core server-side MVC and plugin API.
 
 :::danger
 Do not attempt to use this module client-side or in Inputs. Doing so may leak sensitive config to the client.
 :::
 
-### defineHookPluginConfig
+### Plugin helpers
 
-Helper function to provide types to the hook plugin config file.
+- `defineHookPluginConfig`
+- `defineHookPlugin`
+- `defineRoutePluginConfig`
+- `defineRoutePlugin`
 
-### defineHookPlugin
+### Server and config helpers
 
-Helper function to provide types to hook plugins.
+- `getConfig` — returns the loaded config.
+- `db` — returns the Knex database instance.
+- `redis` — returns the Redis client.
+- `asyncRouteFix` — wraps Express handlers for backward compatibility. Controller methods passed to `route()` are handled automatically and do not need this.
 
-### defineRoutePluginConfig
+### MVC classes
 
-Helper function to provide types to the route plugin config file.
+- `Controller` — base class for request controllers.
+- `Service` — base class for business logic and hookable operations.
+- `Repository` — base class for database repositories.
+- `Model` — base class for database models.
+- `Middleware` — base class for middleware.
+- `getContainer` — returns the initialized dependency container, including `services`.
+- `Container`, `Services` — types for the container and its services.
+- `route` — creates a route wired with authentication, authorization, and CSRF middleware.
+- `RouteOpts`, `RouteAuthorizeOpts` — option types for `route()`.
+- `Route`, `HttpMethod` — route object and HTTP method type.
+- `Router` — the router passed to route plugins.
 
-### defineRoutePlugin
+### Website hooks
 
-Helper function to provide types to route plugins.
+- `WebsiteHookCallReasons`
+- `WebsiteHookCallTargets`
 
-### asyncRouteFix
+## @binaryfrost/snowcms/server/services
 
-Helper function that catches errors thrown in async routes to prevent the server from crashing.
+Exports the server service classes:
 
-### getConfig
+- `AssetService`
+- `CollectionService`
+- `CollectionEntryService`
+- `CollectionEntryDraftService`
+- `CollectionInputService`
+- `CacheService`
+- `DatabaseTransactionService`
+- `EncryptionService`
+- `RedisCacheService`
+- `SecurityService`
+- `TimeService`
+- `CookieService`
+- `CsrfCookieService`
+- `SessionCookieService`
+- `SsoCookieService`
+- `EmailService`
+- `LoginService`
+- `PasswordResetService`
+- `MediaService`, `IMediaService`
+- `DisabledMediaService`
+- `S3Service`, `IS3Service`
+- `DisabledS3Service`
+- `SessionService`
+- `SsoService`
+- `UserService`
+- `UserCacheService`
+- `ApiKeyService`
+- `WebsiteService`
 
-Returns the config.
+## @binaryfrost/snowcms/server/models
 
-### handleAccessControl
+Exports the server model classes:
 
-Function type: `(user: UserWithWebsites, requiredRole: Role, websiteId?: string) => void`
+- `CollectionEntryDraftModel`
+- `CollectionEntryModel`
+- `CollectionInputModel`
+- `CollectionModel`
+- `MediaModel`
+- `ApiKeyModel`
+- `UserModel`
+- `WebsiteModel`
 
-This function handles access control, taking into account role weights and `ADMIN` users having full access.
+## @binaryfrost/snowcms/server/providers
 
-### db
+Exports the config provider classes:
 
-Calling this function returns a Knex object with access to the database.
+- `AppConfigProvider`
+- `ConfigProvider`
+- `DatabaseConfigProvider`
+- `MediaConfigProvider`
+- `SecurityConfigProvider`
+- `SmtpConfigProvider`
+- `SsoConfigProvider`
 
-### dbUtil
+## @binaryfrost/snowcms/server/repositories
 
-Returns database utility functions.
+Exports the server repository classes:
 
-### redis
+- `CollectionEntryDraftRepository`
+- `CollectionEntryRepository`
+- `CollectionInputRepository`
+- `MediaRepository`
+- `ApiKeyRepository`
+- `UserRepository`
+- `WebsiteRepository`
 
-Calling this function returns a Redis client.
+## @binaryfrost/snowcms-client
 
-### WebsiteHookCallReasons
+The Node.js client library for the SnowCMS API.
 
-The reason a website's HTTP hook is being called.
+### SnowCMSClient (default export)
 
-### WebsiteHookCallTargets
+Creates an API client from the CMS URL, website ID, and API key:
 
-The target that triggered the website's HTTP hook is being called.
+```ts
+import SnowCMSClient from '@binaryfrost/snowcms-client';
+
+const client = new SnowCMSClient(cmsUrl, websiteId, apiKey);
+```
+
+Methods:
+
+- `getCollectionEntry(collection, entry)` — gets an entry with rendered data.
+- `getCollectionEntries(collection, opts?)` — returns a `PaginatedQueryClient` for entry metadata.
+- `getCollectionEntriesData(entries)` — fetches rendered entries for the given entry list.
+
+### PaginatedQueryClient
+
+Client helper returned by `getCollectionEntries` for fetching pages.
+
+### PaginatedQueryOpts
+
+Pagination options accepted by client methods.
+
+### DTOs
+
+All DTO classes are exported from `@binaryfrost/snowcms-client` and can also be imported directly from subpaths:
+
+```ts
+import CollectionEntryWithRenderedDataDTO from '@binaryfrost/snowcms-client/dto/collection/entry/CollectionEntryWithRenderedDataDTO';
+import ReadOnlyObject from '@binaryfrost/snowcms-client/dto/ReadOnlyObject';
+```
+
+Each DTO exposes `fromJSON`, `toJSON`, `clone`, and typed getters (and setters where mutation is allowed). `ReadOnlyObject` creates the read-only proxy passed to after-hooks.
