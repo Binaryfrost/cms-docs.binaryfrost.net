@@ -11,7 +11,8 @@ export default defineHookPluginConfig({
     examplePlugin
   ]
 });`;
-export const pluginCode = `import { defineHookPlugin } from '@binaryfrost/snowcms/server';
+export const pluginCode = `import { ExpressError } from '@binaryfrost/snowcms';
+import { defineHookPlugin } from '@binaryfrost/snowcms/server';
 
 export default defineHookPlugin({
   name: 'test-hooks',
@@ -23,6 +24,15 @@ export default defineHookPlugin({
       if (media.fileType === 'application/zip' || media.fileType === 'application/x-zip-compressed') {
         throw new ExpressError('ZIP files are not allowed', 400);
       }
+    },
+    beforeCollectionEntryModifyHook: ({ collectionEntry }) => {
+      const hasProfanity = collectionEntry.data.some((input) => input.data?.includes('profanity'));
+      if (hasProfanity) {
+        throw new ExpressError('Collection Entry contains profanity', 400);
+      }
+    },
+    afterCollectionEntryModifyHook: ({ collectionEntry }) => {
+      logger.log('Collection entry modified', collectionEntry);
     }
   })
 });`
@@ -39,10 +49,17 @@ Your hook plugins should be in `src/hooks`.
 </FileTree>
 
 :::tip
-Hook plugins run entirely server-side, so you are free to access the config file or database as needed.
+Hook plugins run entirely server-side. They receive DTOs, and you can use `getContainer()` or import server classes from the subpaths such as `@binaryfrost/snowcms/server/services`.
 :::
 
-See the [Hooks Reference](/admin/reference/hooks-reference/) for a list of hooks.
+## Hook behavior
+
+- **Before hooks** receive mutable DTOs. They can modify values or throw an error to cancel the action. Throwing from `beforeWebsiteHookCalled` is ignored; call `cancel()` instead.
+- **After hooks** receive a read-only proxy created with `ReadOnlyObject`. Attempting to mutate it throws an error. Errors thrown from after-hooks are logged and do not abort the action.
+- Hook execution order is non-deterministic.
+- Hook payloads use the same DTO classes as the API; DTO imports are available from `@binaryfrost/snowcms-client/dto/*`.
+
+See the [Hooks Reference](/admin/reference/hooks-reference/) for the complete list of hooks and payloads.
 
 <Code code={pluginCode} lang="ts" title="example-plugin.ts" />
 

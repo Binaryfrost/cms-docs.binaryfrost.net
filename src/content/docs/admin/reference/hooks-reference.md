@@ -4,136 +4,90 @@ title: Hooks Reference
 
 For instructions on how to register custom hooks, see [Hook Plugins](/admin/plugins/hook-plugins/).
 
-All `before*` hooks (except for `beforeWebsiteHookCalled`) can throw an error to cancel the action.
+- Before-hooks receive mutable DTOs and can throw an error to cancel the action, except `beforeWebsiteHookCalled` (use `cancel()` instead).
+- After-hooks receive read-only proxy objects created with `ReadOnlyObject`. Errors thrown by after-hooks are logged and do not stop the action.
+- Hook payload DTOs are exported from `@binaryfrost/snowcms-client/dto/*`.
+- Hook execution order is non-deterministic.
 
-## serverStart
+## Server and website HTTP hooks
 
-**Type** : `(hook: ServerStartHook) => void`
+### serverStart
 
-## beforeCollectionTitleModifyHook
+**Payload**: `{ port: number }`
 
-**Type** : `(hook: BeforeAfterCollectionTitlesModifyHook) => void`
+### beforeWebsiteHookCalled
 
-## afterCollectionTitleModifyHook
+**Payload**: `{ website: WebsiteDTO, collection: CollectionDTO, reason: { reason: WebsiteHookCallReasons, target: { type: WebsiteHookCallTargets, id: string } }, cancel(): void }`
 
-**Type** : `(hook: BeforeAfterCollectionTitlesModifyHook) => void`
+Called before SnowCMS sends a POST request to a website's configured `hook` URL, and before the SSRF check. Call `cancel()` to prevent the request. Throwing from this hook is ignored.
 
-## beforeMediaCreateHook
+## Media hooks
 
-**Type** : `(hook: BeforeAfterMediaHook<Omit<Media, 'timestamp'>>) => void`
+### beforeMediaCreateHook
 
-## afterMediaCreateHook
+**Payload**: `{ media: MediaCreateDTO }`
 
-**Type** : `(hook: BeforeAfterMediaHook<Omit<Media, 'timestamp'>>) => void`
+### afterMediaCreateHook
 
-## afterMediaConfirmHook
+**Payload**: `{ media: MediaCreateDTO }`
 
-**Type** : `(hook: BeforeAfterMediaHook<MediaWithUrls>) => void`
+### afterMediaConfirmHook
 
-## beforeMediaDeleteHook
+**Payload**: `{ media: MediaWithUrlsDTO }`
 
-**Type** : `(hook: BeforeAfterMediaHook) => void`
+### beforeMediaDeleteHook
 
-## afterMediaDeleteHook
+**Payload**: `{ media: MediaDTO }`
 
-**Type** : `(hook: BeforeAfterMediaHook) => void`
+### afterMediaDeleteHook
 
-## beforeWebsiteHookCalled
+**Payload**: `{ media: MediaDTO }`
 
-**Type** : `(hook: BeforeWebsiteHookCalledHook) => void`
+## Website hooks
 
-## beforeWebsiteCreateHook
+For each lifecycle event, before hooks can modify the DTO or throw to reject the action; after hooks are notifications with a read-only DTO.
 
-**Type** : `(hook: { website: Website }) => void`
+| Before hook | After hook | Payload |
+|---|---|---|
+| `beforeWebsiteCreateHook` | `afterWebsiteCreateHook` | `{ website: WebsiteDTO }` |
+| `beforeWebsiteModifyHook` | `afterWebsiteModifyHook` | `{ website: WebsiteDTO }` |
+| `beforeWebsiteDeleteHook` | `afterWebsiteDeleteHook` | `{ website: WebsiteDTO }` |
 
-## afterWebsiteCreateHook
+## Collection hooks
 
-**Type** : `(hook: { website: Website }) => void`
+| Before hook | After hook | Payload |
+|---|---|---|
+| `beforeCollectionCreateHook` | `afterCollectionCreateHook` | `{ collection: CollectionDTO }` |
+| `beforeCollectionModifyHook` | `afterCollectionModifyHook` | `{ collection: CollectionDTO }` |
+| `beforeCollectionDeleteHook` | `afterCollectionDeleteHook` | `{ collection: CollectionDTO }` |
 
-## beforeWebsiteModifyHook
+## Collection Input hooks
 
-**Type** : `(hook: { website: Website }) => void`
+| Before hook | After hook | Payload |
+|---|---|---|
+| `beforeCollectionInputCreateHook` | `afterCollectionInputCreateHook` | `{ collectionInput: CollectionInputDTO }` |
+| `beforeCollectionInputModifyHook` | `afterCollectionInputModifyHook` | `{ collectionInput: CollectionInputDTO }` |
+| `beforeCollectionInputDeleteHook` | `afterCollectionInputDeleteHook` | `{ collectionInput: CollectionInputDTO }` |
 
-## afterWebsiteModifyHook
+## Collection Entry hooks
 
-**Type** : `(hook: { website: Website }) => void`
+| Before hook | After hook | Payload |
+|---|---|---|
+| `beforeCollectionEntryCreateHook` | `afterCollectionEntryCreateHook` | `{ collectionEntry: CollectionEntryWithDataDTO }` |
+| `beforeCollectionEntryModifyHook` | `afterCollectionEntryModifyHook` | `{ collectionEntry: CollectionEntryWithDataDTO }` |
+| `beforeCollectionEntryDeleteHook` | `afterCollectionEntryDeleteHook` | `{ collectionEntry: CollectionEntryWithDataDTO }` |
 
-## beforeWebsiteDeleteHook
+## Collection Entry Draft hooks
 
-**Type** : `(hook: { website: Website }) => void`
+| Before hook | After hook | Payload |
+|---|---|---|
+| `beforeCollectionEntryDraftCreateHook` | `afterCollectionEntryDraftCreateHook` | `{ collectionEntryDraft: CollectionEntryDraftDTO }` |
+| `beforeCollectionEntryDraftModifyHook` | `afterCollectionEntryDraftModifyHook` | `{ collectionEntryDraft: CollectionEntryDraftDTO }` |
+| `beforeCollectionEntryDraftDeleteHook` | `afterCollectionEntryDraftDeleteHook` | `{ collectionEntryDraft: CollectionEntryDraftDTO }` |
 
-## afterWebsiteDeleteHook
+## Website hook reasons and targets
 
-**Type** : `(hook: { website: Website }) => void`
+The `beforeWebsiteHookCalled` payload uses the `WebsiteHookCallReasons` and `WebsiteHookCallTargets` enums exported from `@binaryfrost/snowcms/server`:
 
-## beforeCollectionCreateHook
-
-**Type** : `(hook: { collection: Collection }) => void`
-
-## afterCollectionCreateHook
-
-**Type** : `(hook: { collection: Collection }) => void`
-
-## beforeCollectionModifyHook
-
-**Type** : `(hook: { collection: Collection }) => void`
-
-## afterCollectionModifyHook
-
-**Type** : `(hook: { collection: Collection }) => void`
-
-## beforeCollectionDeleteHook
-
-**Type** : `(hook: { collection: Collection }) => void`
-
-## afterCollectionDeleteHook
-
-**Type** : `(hook: { collection: Collection }) => void`
-
-## beforeCollectionInputCreateHook
-
-**Type** : `(hook: { collectionInput: CollectionInput }) => void`
-
-## afterCollectionInputCreateHook
-
-**Type** : `(hook: { collectionInput: CollectionInput }) => void`
-
-## beforeCollectionInputModifyHook
-
-**Type** : `(hook: { collectionInput: CollectionInput }) => void`
-
-## afterCollectionInputModifyHook
-
-**Type** : `(hook: { collectionInput: CollectionInput }) => void`
-
-## beforeCollectionInputDeleteHook
-
-**Type** : `(hook: { collectionInput: CollectionInput }) => void`
-
-## afterCollectionInputDeleteHook
-
-**Type** : `(hook: { collectionInput: CollectionInput }) => void`
-
-## beforeCollectionEntryCreateHook
-
-**Type** : `(hook: { collectionEntry: CollectionEntryWithData }) => void`
-
-## afterCollectionEntryCreateHook
-
-**Type** : `(hook: { collectionEntry: CollectionEntryWithData }) => void`
-
-## beforeCollectionEntryModifyHook
-
-**Type** : `(hook: { collectionEntry: CollectionEntryWithData }) => void`
-
-## afterCollectionEntryModifyHook
-
-**Type** : `(hook: { collectionEntry: CollectionEntryWithData }) => void`
-
-## beforeCollectionEntryDeleteHook
-
-**Type** : `(hook: { collectionEntry: CollectionEntryWithData }) => void`
-
-## afterCollectionEntryDeleteHook
-
-**Type** : `(hook: { collectionEntry: CollectionEntryWithData }) => void`
+- **Reasons**: `COLLECTION_ENTRY_CREATED`, `COLLECTION_ENTRY_MODIFIED`, `COLLECTION_ENTRY_DELETED`, `COLLECTION_INPUT_MODIFIED`, `COLLECTION_INPUT_DELETED`, `COLLECTION_DELETED`
+- **Targets**: `COLLECTION`, `COLLECTION_ENTRY`, `COLLECTION_INPUT`

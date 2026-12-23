@@ -16,7 +16,7 @@ All configuration options are required unless otherwise stated.
 
 **Type**: `number`
 
-The port SnowCMS runs on
+The port SnowCMS runs on. Optional, defaults to `3080`.
 
 ## secret
 
@@ -76,7 +76,7 @@ Text shown on the SSO login button. Optional, defaults to "Log in with SSO".
 
 **Type**: `object`
 
-Media configuration
+Media configuration. Optional; if omitted, media features are disabled.
 
 ### maxSize
 
@@ -192,8 +192,36 @@ Redis configuration
 
 Public URL of this instance
 
+## security
+
+**Type**: `{ ssrf?: { enabled: boolean, additional?: UnsafeIp[] } }`
+
+Optional security configuration.
+
+### ssrf
+
+SSRF protection configuration. Optional.
+
+#### enabled
+
+**Type**: `boolean`
+
+Whether outbound URL checks (for webhooks and related features) are enabled. Required when `ssrf` is configured. If `ssrf` is omitted, protection defaults to enabled.
+
+#### additional
+
+**Type**: `UnsafeIp[]`
+
+Additional blocked addresses. Each entry can be:
+
+- `{ type: 'ip', ip: string, family: 'ipv4' | 'ipv6' }`
+- `{ type: 'cidr', ip: string, prefix: number, family: 'ipv4' | 'ipv6' }`
+- `(ip: string) => boolean` — return `true` to treat the IP as unsafe
+
+The built-in blocklist rejects loopback and private ranges by default. Optional.
+
 ## smtp
 
 **Type**: `{ from: string, server: nodemailer.SMTPConnection.Options }`
 
-SMTP config, optional
+SMTP config, optional. When omitted or verification fails, email features (including password resets) are disabled.

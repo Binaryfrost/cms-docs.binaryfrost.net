@@ -62,6 +62,7 @@ export default defineConfig({
             'admin/configuration',
             'admin/cli-commands',
             'admin/package-exports',
+            'admin/server-architecture',
             {
               label: 'Plugins',
               autogenerate: { directory: 'admin/plugins' }
@@ -72,6 +73,12 @@ export default defineConfig({
             }
           ]
 				},
+        {
+          label: 'Migration Guides',
+          items: [
+            'migration/v0-1-0'
+          ]
+        }
 			],
 		}),
 	],

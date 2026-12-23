@@ -6,6 +6,17 @@ For instructions on how to register custom Inputs, see [Input Plugins](/admin/pl
 
 In the types below, `T` refers to the Input type and `S` refers to the Input Settings type.
 
+## Request Context
+
+Server-side methods (`validate`, `validateSettings`, and `renderHtml`) receive a `CollectionRequestContext` instead of an Express request. It provides:
+
+- `ip` — client IP address
+- `headers` — normalized request headers object
+- `params` — route parameters, including `websiteId` and `collectionId`
+- `auth` — auth context (`{ type: 'header', auth }`, `{ type: 'cookie', cookie }`, or `null`)
+
+Use `serverInputFetch(req, apiPath)` to call SnowCMS API routes using this context's authentication.
+
 ## Base Input
 
 ### id
@@ -94,13 +105,13 @@ Called client-side to determine whether to show in input library and server-side
 
 ### validate
 
-**Type**: `(serializedValue: string, required: boolean, settings: S | null, req: Request) => void | Promise<void>`
+**Type**: `(serializedValue: string, required: boolean, settings: S | null, req: CollectionRequestContext) => void | Promise<void>`
 
 Called server-side to ensure that the input value is valid. You should throw an error if it is invalid. Optional.
 
 ### renderHtml
 
-**Type**: `(value: T, settings: S | null, req: Request) => RenderHtmlType<T> | Promise<RenderHtmlType<T>>`
+**Type**: `(value: T, settings: S | null, req: CollectionRequestContext) => RenderHtmlType<T> | Promise<RenderHtmlType<T>>`
 
 Called server-side when page is requested through API with the query parameter `?render=true`. If you don't want the input to be rendered as HTML, return a JSON object. You can also return a non-HTML string.
 
@@ -136,6 +147,6 @@ const changeSetting = useSettingsHandler(settings, onChange);
 
 ### validateSettings
 
-**Type**: `(settings: S, req: Request) => void | Promise<void>`
+**Type**: `(settings: S, req: CollectionRequestContext) => void | Promise<void>`
 
 Called server-side to ensure that the input value is valid. You should throw an error if it is invalid. Optional.
