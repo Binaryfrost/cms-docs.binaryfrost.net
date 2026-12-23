@@ -46,6 +46,7 @@ export default defineRoutePlugin({
   plugin: ({ logger }) => (router) => {
     logger.log('Registering routes');
 
+    // Call getContainer() inside the plugin function - never outside
     const { services } = getContainer();
     const controller = new ExampleController(services.user);
 
