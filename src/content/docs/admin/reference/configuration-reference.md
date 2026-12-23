@@ -206,7 +206,7 @@ SSRF protection configuration. Optional.
 
 **Type**: `boolean`
 
-Whether outbound URL checks (for webhooks and related features) are enabled. Optional, defaults to `true`.
+Whether outbound URL checks (for webhooks and related features) are enabled. Required when `ssrf` is configured. If `ssrf` is omitted, protection defaults to enabled.
 
 #### additional
 
