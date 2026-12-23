@@ -73,6 +73,12 @@ export default defineConfig({
             }
           ]
 				},
+        {
+          label: 'Migration Guides',
+          items: [
+            'migration/v0-1-0'
+          ]
+        }
 			],
 		}),
 	],
