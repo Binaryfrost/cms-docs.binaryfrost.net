@@ -34,7 +34,7 @@ Classes can also be imported directly from the dedicated server subpaths:
 
 ## DTOs and hooks
 
-Server services and hooks use DTO classes from `@binaryfrost/snowcms-client/dto/*`. Before-hooks receive mutable DTOs; after-hooks receive a read-only proxy created by `ReadOnlyObject`. Throwing from a before-hook rejects the action; after-hook errors are logged and do not roll back the operation.
+Server services and hooks use DTO classes from `@binaryfrost/snowcms-client/dto/*`. Before-hooks receive mutable DTOs; after-hooks receive a read-only proxy created by `ReadOnlyObject`. Throwing from a before-hook rejects the action, except `beforeWebsiteHookCalled`, which ignores thrown errors and requires calling `cancel()` to stop the webhook request. After-hook errors are logged and do not roll back the operation.
 
 ## Transactions and ownership
 
