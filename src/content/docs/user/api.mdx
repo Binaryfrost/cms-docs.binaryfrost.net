@@ -59,6 +59,30 @@ All request and response payloads are JSON DTOs. DTO classes and types are expor
 - Create responses return `{ message, id }`; update/delete responses return `{ message }`.
 - API key creation and reset return `{ message, id, key }`; the full key is `a:{id}.{key}`.
 
+### Using DTOs in a third-party client
+
+You can use the exported DTO classes outside the SnowCMS dashboard to build request bodies and validate response data:
+
+```ts
+import CreateUpdateWebsiteDTO from '@binaryfrost/snowcms-client/dto/website/CreateUpdateWebsiteDTO';
+import CreateWebsiteResponseDTO from '@binaryfrost/snowcms-client/dto/website/CreateWebsiteResponseDTO';
+
+// DTOs will throw an error if the data is invalid, providing instant validation
+const createWebsite = new CreateUpdateWebsiteDTO('example.com', 'https://ci.example.com');
+const resp = await fetch('https://cms.example.com/api/websites', {
+  headers: {
+    Authorization: 'Bearer ...',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify(createWebsite.toJSON())
+});
+if (resp.status === 200) {
+  // The DTO once again validates the data received from the server and provides typing
+  const createWebsiteResp = CreateWebsiteResponseDTO.fromJSON(await resp.json());
+  console.log('Created website', createWebsiteResp.id);
+}
+```
+
 ### DTO types
 
 - `WebsiteDTO`: `{ id, name, hook }`
