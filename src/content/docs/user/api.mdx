@@ -144,7 +144,7 @@ const pages = await query.getPages();
 - `deleteAccount(userId)`
 
 :::note
-With API-key authentication, `getCurrentPrincipal()` returns the API key's synthetic principal (`id` is the API key ID and `email` is `apikey@snowcms`), not the owning user account. Account and API key management routes are intended for admin or dashboard-session use; a non-admin API key cannot manage the owning account's keys using the principal ID.
+With API-key authentication, `getCurrentPrincipal()` returns the API key's synthetic principal (`id` is the API key ID and `email` is `apikey@snowcms`), not the owning user account. Account and API key management routes are intended for admin or dashboard-session use; a non-admin API key cannot manage user accounts or the owning account's keys using the principal ID.
 :::
 
 #### API Keys
@@ -155,6 +155,10 @@ With API-key authentication, `getCurrentPrincipal()` returns the API key's synth
 - `updateApiKey(userId, keyId, apiKey)`
 - `resetApiKey(userId, keyId)`
 - `deleteApiKey(userId, keyId)`
+
+:::caution
+`resetApiKey()` replaces the key secret before the response is returned and is not idempotent. Keep independent authorized recovery access before rotating a key used by an integration. If the response is lost, the old secret is no longer valid and another authorized reset and redistribution is required.
+:::
 
 ## URL
 
