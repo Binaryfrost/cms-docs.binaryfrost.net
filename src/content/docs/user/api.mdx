@@ -15,23 +15,148 @@ Developers can use the SnowCMS API to integrate the CMS into their website.
 The API is intended to be accessed server-side with an API key. Do not expose your API key in client-side code.
 :::
 
-:::tip
-If all you need is to get Collection Entries, use the Node.js client:
+## Client library
+
+Use the Node.js client from `@binaryfrost/snowcms-client`:
 
 ```ts
 import SnowCMSClient from '@binaryfrost/snowcms-client';
 
 const client = new SnowCMSClient(cmsUrl, websiteId, apiKey);
-
-// Returns 10 at a time by default
-const query = client.getCollectionEntries(blogCollectionId);
-const entries = await query.getPage(1);
-
-// Fetch entries with rendered data for selected ids
-const rendered = await client.getCollectionEntriesData(
-  entries.entries.filter((entry) => !entry.title?.includes('Draft'))
-);
 ```
+
+The client covers all API-key-accessible routes. Cookie-based login, SSO, and logout routes (`/api/login/*`) and the email logo asset route (`/api/assets/email-logo`) are not included.
+
+Request payloads accept DTO instances or equivalent plain objects. The client validates them through the request DTO's `fromJSON(...)` and serializes them with `toJSON()`. Responses are validated through the matching response DTO's `fromJSON(...)` and returned as plain objects from `toJSON()`.
+
+If a request fails, the client throws an `Error` containing the CMS error message.
+
+### Entries example
+
+```ts
+// Returns 10 entries at a time by default
+const query = client.getCollectionEntries(blogCollectionId);
+const entries = await query.fetch();
+
+// Fetch rendered data for selected entries
+const rendered = await client.getCollectionEntriesData(
+  entries.filter((entry) => !entry.title?.includes('Draft'))
+);
+
+// Rendered data is returned by default
+const entry = await client.getCollectionEntry(blogCollectionId, entryId);
+
+// Serialized input values (CollectionEntryInputDTO[])
+const unrendered = await client.getCollectionEntry(blogCollectionId, entryId, {
+  render: false
+});
+
+const bySlug = await client.getCollectionEntryBySlug(blogCollectionId, 'my-post');
+```
+
+### Pagination
+
+Paginated methods return a `PaginatedQueryClient`:
+
+```ts
+const query = client.getCollections({
+  page: 2,
+  limit: 20,
+  sort: 'desc'
+});
+
+const collections = await query.fetch();
+await query.next();
+await query.prev();
+await query.goToPage(1);
+
+const page = query.currentPage;
+const pages = await query.getPages();
+```
+
+### Client methods
+
+#### System
+
+- `healthcheck()`
+- `getTimezones()`
+- `checkUrl(url)`
+
+#### Collections
+
+- `getCollections(opts?)`
+- `getCollection(collectionId)`
+- `createCollection(collection)`
+- `updateCollection(collectionId, collection)`
+- `deleteCollection(collectionId)`
+
+#### Collection Inputs
+
+- `getCollectionInputs(collectionId)`
+- `createCollectionInput(collectionId, input)`
+- `updateCollectionInput(collectionId, inputId, input)`
+- `reorderCollectionInput(collectionId, inputId, order)`
+- `deleteCollectionInput(collectionId, inputId)`
+
+#### Collection Entries
+
+- `getCollectionEntries(collectionId, opts?)`
+- `getCollectionEntry(collectionId, entryId, opts?)`
+- `getCollectionEntryBySlug(collectionId, slug, opts?)`
+- `getCollectionEntriesData(entries)`
+- `createCollectionEntry(collectionId, entry, opts?)`
+- `updateCollectionEntry(collectionId, entryId, entry)`
+- `deleteCollectionEntry(collectionId, entryId)`
+
+#### Entry Drafts
+
+- `getCollectionEntryDrafts(collectionId, opts?)`
+- `getCollectionEntryDraft(collectionId, draftId)`
+- `createCollectionEntryDraft(collectionId, draft, opts?)`
+- `updateCollectionEntryDraft(collectionId, draftId, draft)`
+- `deleteCollectionEntryDraft(collectionId, draftId)`
+
+#### Media
+
+- `getMediaList(opts?)`
+- `getMedia(mediaId)`
+- `getMediaConfig()`
+- `uploadMedia(media)`
+- `confirmMediaUpload(upload)`
+- `deleteMedia(mediaId)`
+
+#### Websites
+
+- `getWebsites(opts?)`
+- `getWebsite(websiteId)`
+- `createWebsite(website)`
+- `updateWebsite(websiteId, website)`
+- `deleteWebsite(websiteId)`
+
+#### Accounts
+
+- `getAccounts(opts?)`
+- `getCurrentPrincipal()`
+- `getAccount(userId)`
+- `createAccount(account)`
+- `updateAccount(userId, account)`
+- `deleteAccount(userId)`
+
+:::note
+With API-key authentication, `getCurrentPrincipal()` returns the API key's synthetic principal (`id` is the API key ID and `email` is `apikey@snowcms`), not the owning user account. Account and API key management routes are intended for admin or dashboard-session use; a non-admin API key cannot manage user accounts or the owning account's keys using the principal ID.
+:::
+
+#### API Keys
+
+- `getApiKeys(userId, opts?)`
+- `getApiKey(userId, keyId)`
+- `createApiKey(userId, apiKey)`
+- `updateApiKey(userId, keyId, apiKey)`
+- `resetApiKey(userId, keyId)`
+- `deleteApiKey(userId, keyId)`
+
+:::caution
+`resetApiKey()` replaces the key secret before the response is returned and is not idempotent. Keep independent authorized recovery access before rotating a key used by an integration. If the response is lost, the old secret is no longer valid and another authorized reset and redistribution is required.
 :::
 
 ## URL
