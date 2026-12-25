@@ -62,8 +62,7 @@ Paginated methods return a `PaginatedQueryClient`:
 const query = client.getCollections({
   page: 2,
   limit: 20,
-  sort: 'desc',
-  query: { search: 'blog' }
+  sort: 'desc'
 });
 
 const collections = await query.fetch();
