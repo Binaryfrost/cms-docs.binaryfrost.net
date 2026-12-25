@@ -1,0 +1,28 @@
+---
+title: Number Input
+---
+import InputExample from '../../../components/InputExample.astro';
+
+The number Input allows users to enter integer numbers.
+
+<InputExample image="text" />
+
+## Settings
+
+### Minimum
+
+Sets the minimum number for this Input. Setting to 0 disables the limit.
+
+### Maximum
+
+Sets the maximum number for this Input. Setting to 0 disables the limit.
+
+### Required
+
+Whether this Input needs to have a value. Required Inputs without a value will prevent the Collection Entry from being saved.
+
+<InputExample image="number-settings" isSetting />
+
+## API Response
+
+The value will be returned as a number.
