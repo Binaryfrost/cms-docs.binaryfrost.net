@@ -22,7 +22,11 @@ The port SnowCMS runs on. Optional, defaults to `3080`.
 
 **Type**: `string`
 
-Secret used for signing HMACs and encrypting SSO cookie
+Secret used for signing HMACs, encrypting cookies, and encrypting sensitive data in the database.
+
+:::caution
+This secret should be a long, randomly generated secret. Once set, it should not be saved. Doing so will invalidate existing sessions and make encrypted data unreadable.
+:::
 
 ## sso
 
