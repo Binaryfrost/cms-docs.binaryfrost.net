@@ -25,7 +25,7 @@ import SnowCMSClient from '@binaryfrost/snowcms-client';
 const client = new SnowCMSClient(cmsUrl, websiteId, apiKey);
 ```
 
-The client covers all API-key-accessible routes. Cookie-based login, SSO, and logout routes (`/api/login/*`) and the email logo asset route (`/api/assets/email-logo`) are not included.
+The client covers all API-key-accessible routes. Cookie-based login and login-adjacent routes (`/api/login/*`) and asset routes (`/api/assets/*`) are not included.
 
 Request payloads accept DTO instances or equivalent plain objects. The client validates them through the request DTO's `fromJSON(...)` and serializes them with `toJSON()`. Responses are validated through the matching response DTO's `fromJSON(...)` and returned as plain objects from `toJSON()`.
 
@@ -186,7 +186,7 @@ All request and response payloads are JSON DTOs. DTO classes and types are expor
 
 ### Using DTOs in a third-party client
 
-You can use the exported DTO classes outside the SnowCMS dashboard to build request bodies and validate response data:
+You can use the exported DTO classes outside the SnowCMS client library to build request bodies and validate response data:
 
 ```ts
 import CreateUpdateWebsiteDTO from '@binaryfrost/snowcms-client/dto/website/CreateUpdateWebsiteDTO';
